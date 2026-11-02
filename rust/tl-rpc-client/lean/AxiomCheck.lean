@@ -10,3 +10,12 @@ import TlRpcClient
 #print axioms TlRpcClient.issue_in_range
 #print axioms TlRpcClient.exhausted_forever
 #print axioms TlRpcClient.run_strictly_increasing
+#print axioms TlRpcClient.scan_count_bounded
+#print axioms TlRpcClient.scan_descriptor_bounded
+#print axioms TlRpcClient.conf_target_range
+#print axioms TlRpcClient.raw_tx_hex_shape
+#print axioms TlRpcClient.escape_printable_len
+#print axioms TlRpcClient.encode_some_valid
+#print axioms TlRpcClient.encode_invalid_rejected
+#print axioms TlRpcClient.encode_bad_id_rejected
+#print axioms TlRpcClient.method_names_distinct
