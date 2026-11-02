@@ -4,7 +4,7 @@
 //!   TL_RPC_NODE_URL=http://127.0.0.1:18999 TL_RPC_NODE_USER=u TL_RPC_NODE_PASS=p \
 //!   TL_RPC_NODE_ADDRESS=<a regtest address> cargo test --test regtest_node -- --ignored
 use tl_rpc_client::http::{Credentials, HttpTransport};
-use tl_rpc_client::{Client, Error, Limits, ReadCall};
+use tl_rpc_client::{Client, Error, Limits, NodeCall, ReadCall};
 
 fn env(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} not set"))
@@ -72,4 +72,32 @@ fn wrong_password_is_unauthorized_against_a_regtest_node() {
         c.call(ReadCall::GetBlockCount),
         Err(Error::Unauthorized)
     ));
+}
+
+#[test]
+#[ignore = "needs a local regtest node; see module docs"]
+fn node_calls_against_a_regtest_node() {
+    let mut c = client(&env("TL_RPC_NODE_PASS"));
+    let address = env("TL_RPC_NODE_ADDRESS");
+
+    // scantxoutset over addr(<address>): success with a numeric total_amount.
+    let scan = c
+        .call_node(NodeCall::ScanTxOutSet(vec![format!("addr({address})")]))
+        .unwrap();
+    assert_eq!(scan["success"], true);
+    assert!(scan["total_amount"].is_number(), "{scan}");
+
+    // estimatesmartfee returns an object; a young regtest chain reports `errors`.
+    let fee = c.call_node(NodeCall::EstimateSmartFee(6)).unwrap();
+    assert!(fee.is_object(), "{fee}");
+    assert!(
+        fee["feerate"].is_number() || fee["errors"].is_array(),
+        "{fee}"
+    );
+
+    // An undecodable transaction is RPC_DESERIALIZATION_ERROR (-22).
+    match c.call_node(NodeCall::SendRawTransaction("00".into())) {
+        Err(Error::Rpc { code, .. }) => assert_eq!(code, -22),
+        other => panic!("expected RPC error, got {other:?}"),
+    }
 }
