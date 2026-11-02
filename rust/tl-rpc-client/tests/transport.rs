@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 use tl_rpc_client::http::{Credentials, HttpTransport};
-use tl_rpc_client::{Client, Error, Limits, ReadCall, TransportError};
+use tl_rpc_client::{Client, Error, Limits, NodeCall, ReadCall, TransportError};
 
 fn serve<F>(count: usize, mut handler: F) -> (String, thread::JoinHandle<()>)
 where
@@ -82,6 +82,47 @@ fn utf8_content_length_and_success() {
         .call(ReadCall::ValidateAddress("é中🚀".into()))
         .unwrap();
     assert_eq!(result["isvalid"], false);
+    handle.join().unwrap();
+}
+#[test]
+fn node_calls_over_http() {
+    let (url, handle) = serve(3, |conn, v| {
+        let body = match v["method"].as_str().unwrap() {
+            "scantxoutset" => {
+                assert_eq!(v["params"], json!(["start", ["addr(bcrt1qexample)"]]));
+                json!({"result":{"success":true,"total_amount":0.5},"error":null,"id":v["id"]})
+            }
+            "estimatesmartfee" => {
+                assert_eq!(v["params"], json!([6]));
+                json!({"result":{"feerate":0.0001,"blocks":6},"error":null,"id":v["id"]})
+            }
+            "sendrawtransaction" => {
+                assert_eq!(v["params"], json!(["00ff"]));
+                json!({"result":null,"error":{"code":-26,"message":"mempool min fee not met"},"id":v["id"]})
+            }
+            other => panic!("unexpected method {other}"),
+        };
+        let status = if body["error"].is_null() {
+            "200 OK"
+        } else {
+            "500 Internal Server Error"
+        };
+        reply(conn, status, "", body.to_string().as_bytes());
+    });
+    let mut c = client(&url, 2048, Duration::from_secs(1));
+    let scan = c
+        .call_node(NodeCall::ScanTxOutSet(vec!["addr(bcrt1qexample)".into()]))
+        .unwrap();
+    assert_eq!(scan["success"], true);
+    let fee = c.call_node(NodeCall::EstimateSmartFee(6)).unwrap();
+    assert_eq!(fee["blocks"], 6);
+    assert_eq!(
+        c.call_node(NodeCall::SendRawTransaction("00ff".into())),
+        Err(Error::Rpc {
+            code: -26,
+            message: "mempool min fee not met".into()
+        })
+    );
     handle.join().unwrap();
 }
 #[test]
