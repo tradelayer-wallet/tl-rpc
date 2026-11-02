@@ -3,7 +3,7 @@ name = "tl-rpc-client"
 version = "0.2.0"
 edition = "2021"
 rust-version = "1.90"
-description = "Read-only TradeLayer RPC client with bounded HTTPS transport"
+description = "TradeLayer RPC client with bounded HTTPS transport: read calls and wallet node calls"
 publish = false
 
 [dependencies]
