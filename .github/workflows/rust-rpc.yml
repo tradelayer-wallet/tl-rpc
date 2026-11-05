@@ -3,7 +3,7 @@ on:
   pull_request:
     paths: ['rust/**', '.github/workflows/rust-rpc.yml']
   push:
-    branches: [master]
+    branches: [master, feat/rust-lean-proofs]
     paths: ['rust/**', '.github/workflows/rust-rpc.yml']
   workflow_dispatch:
 permissions:
