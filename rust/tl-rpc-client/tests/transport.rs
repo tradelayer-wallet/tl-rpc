@@ -247,3 +247,47 @@ fn best_block_height_accepts_zero() {
     );
     handle.join().unwrap();
 }
+
+#[test]
+fn non_identity_content_encoding_and_nested_duplicate_keys_rejected() {
+    let (url, handle) = serve(1, |conn, v| {
+        let body = json!({"result": 1, "error": null, "id": v["id"]}).to_string();
+        reply(
+            conn,
+            "200 OK",
+            "Content-Encoding: gzip\r\n",
+            body.as_bytes(),
+        );
+    });
+    assert_eq!(
+        client(&url, 2048, Duration::from_secs(1)).call(ReadCall::GetBlockCount),
+        Err(Error::Malformed)
+    );
+    handle.join().unwrap();
+
+    let (url, handle) = serve(1, |conn, v| {
+        let body = format!(
+            "{{\"id\":{},\"result\":{{\"height\":1,\"height\":999}},\"error\":null}}",
+            v["id"]
+        );
+        reply(conn, "200 OK", "", body.as_bytes());
+    });
+    assert_eq!(
+        client(&url, 2048, Duration::from_secs(1)).call(ReadCall::GetBlockCount),
+        Err(Error::Malformed)
+    );
+    handle.join().unwrap();
+}
+
+#[test]
+fn best_block_height_rejects_malformed_hash_as_malformed() {
+    let (url, handle) = serve(1, |conn, v| {
+        let body = json!({"result": "not-a-block-hash", "error": null, "id": v["id"]}).to_string();
+        reply(conn, "200 OK", "", body.as_bytes());
+    });
+    assert_eq!(
+        client(&url, 2048, Duration::from_secs(1)).best_block_height(),
+        Err(Error::Malformed)
+    );
+    handle.join().unwrap();
+}
